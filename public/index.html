@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Transcript Fixer - AssemblyAI + Gemini</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background: #f5f5f5;
+      color: #333;
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 30px 20px;
+      border-radius: 10px;
+      margin-bottom: 30px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    header h1 {
+      font-size: 2em;
+      font-weight: 600;
+    }
+
+    header p {
+      opacity: 0.9;
+      margin-top: 5px;
+    }
+
+    .settings-btn {
+      background: rgba(255,255,255,0.2);
+      border: 2px solid white;
+      color: white;
+      padding: 10px 20px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 16px;
+      transition: all 0.3s;
+    }
+
+    .settings-btn:hover {
+      background: white;
+      color: #667eea;
+    }
+
+    /* Modal */
+    .modal {
+      display: none;
+      position: fixed;
+      z-index: 1000;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.5);
+    }
+
+    .modal.active {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-content {
+      background: white;
+      padding: 30px;
+      border-radius: 10px;
+      max-width: 500px;
+      width: 90%;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+    }
+
+    .modal-content h2 {
+      margin-bottom: 20px;
+      color: #667eea;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: 500;
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 10px;
+      border: 2px solid #ddd;
+      border-radius: 5px;
+      font-size: 14px;
+    }
+
+    .form-group input:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    .btn {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: 500;
+      transition: all 0.3s;
+    }
+
+    .btn-primary {
+      background: #667eea;
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: #5568d3;
+    }
+
+    .btn-secondary {
+      background: #6c757d;
+      color: white;
+      margin-left: 10px;
+    }
+
+    .btn-secondary:hover {
+      background: #5a6268;
+    }
+
+    /* Tabs */
+    .tabs {
+      background: white;
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 30px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+
+    .tab-buttons {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+      border-bottom: 2px solid #eee;
+      padding-bottom: 10px;
+    }
+
+    .tab-btn {
+      padding: 10px 20px;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      font-size: 16px;
+      color: #666;
+      transition: all 0.3s;
+      border-bottom: 3px solid transparent;
+    }
+
+    .tab-btn.active {
+      color: #667eea;
+      border-bottom-color: #667eea;
+      font-weight: 600;
+    }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    textarea {
+      width: 100%;
+      padding: 15px;
+      border: 2px solid #ddd;
+      border-radius: 5px;
+      font-family: 'Monaco', 'Courier New', monospace;
+      font-size: 14px;
+      resize: vertical;
+      min-height: 200px;
+    }
+
+    textarea:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    .file-upload {
+      border: 2px dashed #ddd;
+      border-radius: 5px;
+      padding: 40px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .file-upload:hover {
+      border-color: #667eea;
+      background: #f9f9ff;
+    }
+
+    .file-upload input {
+      display: none;
+    }
+
+    .controls {
+      margin-top: 20px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .toggle-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .toggle-group label {
+      font-weight: 500;
+    }
+
+    select {
+      padding: 10px;
+      border: 2px solid #ddd;
+      border-radius: 5px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    /* Loading */
+    .loading {
+      display: none;
+      text-align: center;
+      padding: 40px;
+      background: white;
+      border-radius: 10px;
+      margin: 20px 0;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+
+    .loading.active {
+      display: block;
+    }
+
+    .spinner {
+      border: 4px solid #f3f3f3;
+      border-top: 4px solid #667eea;
+      border-radius: 50%;
+      width: 50px;
+      height: 50px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 20px;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    /* Results */
+    .results {
+      display: none;
+    }
+
+    .results.active {
+      display: block;
+    }
+
+    .output-container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 30px;
+    }
+
+    .output-panel {
+      background: white;
+      border-radius: 10px;
+      padding: 20px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+
+    .output-panel h3 {
+      margin-bottom: 15px;
+      color: #667eea;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .output-text {
+      background: #f9f9f9;
+      padding: 15px;
+      border-radius: 5px;
+      font-family: 'Monaco', 'Courier New', monospace;
+      font-size: 13px;
+      line-height: 1.8;
+      white-space: pre-wrap;
+      max-height: 500px;
+      overflow-y: auto;
+      border: 1px solid #eee;
+    }
+
+    .copy-btn {
+      background: transparent;
+      border: 2px solid #667eea;
+      color: #667eea;
+      padding: 5px 15px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: all 0.3s;
+    }
+
+    .copy-btn:hover {
+      background: #667eea;
+      color: white;
+    }
+
+    .download-section {
+      background: white;
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 30px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+
+    .download-section h3 {
+      margin-bottom: 15px;
+      color: #667eea;
+    }
+
+    .download-buttons {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-download {
+      background: #28a745;
+      color: white;
+    }
+
+    .btn-download:hover {
+      background: #218838;
+    }
+
+    .corrections-table {
+      background: white;
+      border-radius: 10px;
+      padding: 20px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+
+    .corrections-table h3 {
+      margin-bottom: 15px;
+      color: #667eea;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      padding: 12px;
+      text-align: left;
+      border-bottom: 1px solid #eee;
+    }
+
+    th {
+      background: #f9f9f9;
+      font-weight: 600;
+      color: #667eea;
+    }
+
+    tr:hover {
+      background: #f9f9ff;
+    }
+
+    .error {
+      background: #f8d7da;
+      color: #721c24;
+      padding: 15px;
+      border-radius: 5px;
+      margin: 20px 0;
+      border: 1px solid #f5c6cb;
+    }
+
+    @media (max-width: 768px) {
+      .output-container {
+        grid-template-columns: 1fr;
+      }
+
+      header {
+        flex-direction: column;
+        text-align: center;
+        gap: 15px;
+      }
+
+      .controls {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>🎙️ Transcript Fixer</h1>
+        <p>AssemblyAI + Gemini 2.5 Pro | Local & Secure</p>
+      </div>
+      <button class="settings-btn" onclick="openSettings()">⚙️ Settings</button>
+    </header>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="modal">
+      <div class="modal-content">
+        <h2>API Settings</h2>
+        <p style="color: #666; margin-bottom: 20px;">Your keys are stored locally and never sent to any server except the respective APIs.</p>
+
+        <div class="form-group">
+          <label for="assemblyaiKey">AssemblyAI API Key</label>
+          <input type="password" id="assemblyaiKey" placeholder="Enter your AssemblyAI API key">
+        </div>
+
+        <div class="form-group">
+          <label for="geminiKey">Google AI (Gemini) API Key</label>
+          <input type="password" id="geminiKey" placeholder="Enter your Gemini API key">
+        </div>
+
+        <div style="display: flex; justify-content: flex-end;">
+          <button class="btn btn-primary" onclick="saveSettings()">Save</button>
+          <button class="btn btn-secondary" onclick="closeSettings()">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Interface -->
+    <div class="tabs">
+      <div class="tab-buttons">
+        <button class="tab-btn active" onclick="switchTab('paste')">📝 Paste Text</button>
+        <button class="tab-btn" onclick="switchTab('upload')">📁 Upload File</button>
+        <button class="tab-btn" onclick="switchTab('youtube')">🎥 YouTube URL</button>
+      </div>
+
+      <!-- Paste Tab -->
+      <div id="pasteTab" class="tab-content active">
+        <textarea id="pasteInput" placeholder="Paste your transcript here..."></textarea>
+        <div class="controls">
+          <button class="btn btn-primary" onclick="cleanPastedText()">✨ Clean it up</button>
+          <div class="toggle-group">
+            <label>Strictness:</label>
+            <select id="pasteStrictness">
+              <option value="orthography">Orthography only</option>
+              <option value="grammar">Orthography + light grammar</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Upload Tab -->
+      <div id="uploadTab" class="tab-content">
+        <div class="file-upload" onclick="document.getElementById('fileInput').click()">
+          <p style="font-size: 48px; margin-bottom: 10px;">📁</p>
+          <p style="font-size: 18px; font-weight: 600; margin-bottom: 5px;">Choose a file to transcribe</p>
+          <p style="color: #666;">Supports .mp4, .mp3, .wav</p>
+          <input type="file" id="fileInput" accept=".mp4,.mp3,.wav" onchange="displayFileName()">
+          <p id="fileName" style="margin-top: 15px; color: #667eea; font-weight: 600;"></p>
+        </div>
+        <div class="controls">
+          <button class="btn btn-primary" onclick="transcribeFile()">🎤 Transcribe + clean</button>
+          <div class="toggle-group">
+            <label>Strictness:</label>
+            <select id="uploadStrictness">
+              <option value="orthography">Orthography only</option>
+              <option value="grammar">Orthography + light grammar</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- YouTube Tab -->
+      <div id="youtubeTab" class="tab-content">
+        <input type="text" id="youtubeInput" placeholder="https://www.youtube.com/watch?v=..." style="width: 100%; padding: 15px; border: 2px solid #ddd; border-radius: 5px; font-size: 16px;">
+        <div class="controls">
+          <button class="btn btn-primary" onclick="transcribeYouTube()">🎥 Transcribe + clean</button>
+          <div class="toggle-group">
+            <label>Strictness:</label>
+            <select id="youtubeStrictness">
+              <option value="orthography">Orthography only</option>
+              <option value="grammar">Orthography + light grammar</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    <div id="loading" class="loading">
+      <div class="spinner"></div>
+      <p id="loadingText">Processing...</p>
+    </div>
+
+    <!-- Error -->
+    <div id="error" class="error" style="display: none;"></div>
+
+    <!-- Results -->
+    <div id="results" class="results">
+      <div class="output-container">
+        <div class="output-panel">
+          <h3>
+            Raw Transcript
+            <button class="copy-btn" onclick="copyText('raw')">Copy</button>
+          </h3>
+          <div id="rawOutput" class="output-text"></div>
+        </div>
+        <div class="output-panel">
+          <h3>
+            Cleaned Transcript
+            <button class="copy-btn" onclick="copyText('cleaned')">Copy</button>
+          </h3>
+          <div id="cleanedOutput" class="output-text"></div>
+        </div>
+      </div>
+
+      <div class="download-section">
+        <h3>📥 Download</h3>
+        <div class="download-buttons">
+          <button class="btn btn-download" onclick="download('txt')">Download .txt</button>
+          <button id="srtBtn" class="btn btn-download" onclick="download('srt')" style="display: none;">Download .srt</button>
+          <button id="vttBtn" class="btn btn-download" onclick="download('vtt')" style="display: none;">Download .vtt</button>
+        </div>
+      </div>
+
+      <div class="corrections-table">
+        <h3>🔍 Corrections (<span id="correctionsCount">0</span>)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Before</th>
+              <th>After</th>
+              <th>Reason</th>
+              <th>Timestamp</th>
+            </tr>
+          </thead>
+          <tbody id="correctionsBody">
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Global state
+    let currentResults = null;
+
+    // Initialize - check for API keys on load
+    window.onload = function() {
+      const assemblyaiKey = localStorage.getItem('assemblyaiKey');
+      const geminiKey = localStorage.getItem('geminiKey');
+
+      if (!assemblyaiKey || !geminiKey) {
+        openSettings();
+      }
+    };
+
+    // Settings modal functions
+    function openSettings() {
+      document.getElementById('assemblyaiKey').value = localStorage.getItem('assemblyaiKey') || '';
+      document.getElementById('geminiKey').value = localStorage.getItem('geminiKey') || '';
+      document.getElementById('settingsModal').classList.add('active');
+    }
+
+    function closeSettings() {
+      document.getElementById('settingsModal').classList.remove('active');
+    }
+
+    function saveSettings() {
+      const assemblyaiKey = document.getElementById('assemblyaiKey').value.trim();
+      const geminiKey = document.getElementById('geminiKey').value.trim();
+
+      if (!assemblyaiKey || !geminiKey) {
+        alert('Please enter both API keys');
+        return;
+      }
+
+      localStorage.setItem('assemblyaiKey', assemblyaiKey);
+      localStorage.setItem('geminiKey', geminiKey);
+      closeSettings();
+      showSuccess('Settings saved successfully!');
+    }
+
+    // Tab switching
+    function switchTab(tab) {
+      // Update buttons
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+      event.target.classList.add('active');
+
+      // Update content
+      document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+      document.getElementById(tab + 'Tab').classList.add('active');
+    }
+
+    // File input display
+    function displayFileName() {
+      const fileInput = document.getElementById('fileInput');
+      const fileName = document.getElementById('fileName');
+      if (fileInput.files.length > 0) {
+        fileName.textContent = `Selected: ${fileInput.files[0].name}`;
+      }
+    }
+
+    // API calls
+    async function cleanPastedText() {
+      const text = document.getElementById('pasteInput').value.trim();
+      const strictness = document.getElementById('pasteStrictness').value;
+
+      if (!text) {
+        showError('Please paste some text');
+        return;
+      }
+
+      if (!checkApiKeys()) return;
+
+      showLoading('Cleaning transcript...');
+
+      try {
+        const response = await fetch('/api/clean-text', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text,
+            geminiApiKey: localStorage.getItem('geminiKey'),
+            strictness
+          })
+        });
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error);
+
+        displayResults(data);
+      } catch (error) {
+        showError(error.message);
+      } finally {
+        hideLoading();
+      }
+    }
+
+    async function transcribeFile() {
+      const fileInput = document.getElementById('fileInput');
+      const strictness = document.getElementById('uploadStrictness').value;
+
+      if (!fileInput.files.length) {
+        showError('Please select a file');
+        return;
+      }
+
+      if (!checkApiKeys()) return;
+
+      showLoading('Uploading and transcribing... This may take a few minutes.');
+
+      const formData = new FormData();
+      formData.append('file', fileInput.files[0]);
+      formData.append('assemblyaiApiKey', localStorage.getItem('assemblyaiKey'));
+      formData.append('geminiApiKey', localStorage.getItem('geminiKey'));
+      formData.append('strictness', strictness);
+
+      try {
+        const response = await fetch('/api/transcribe-file', {
+          method: 'POST',
+          body: formData
+        });
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error);
+
+        displayResults(data);
+      } catch (error) {
+        showError(error.message);
+      } finally {
+        hideLoading();
+      }
+    }
+
+    async function transcribeYouTube() {
+      const url = document.getElementById('youtubeInput').value.trim();
+      const strictness = document.getElementById('youtubeStrictness').value;
+
+      if (!url) {
+        showError('Please enter a YouTube URL');
+        return;
+      }
+
+      if (!checkApiKeys()) return;
+
+      showLoading('Downloading and transcribing... This may take a few minutes.');
+
+      try {
+        const response = await fetch('/api/transcribe-youtube', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            url,
+            assemblyaiApiKey: localStorage.getItem('assemblyaiKey'),
+            geminiApiKey: localStorage.getItem('geminiKey'),
+            strictness
+          })
+        });
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error);
+
+        displayResults(data);
+      } catch (error) {
+        showError(error.message);
+      } finally {
+        hideLoading();
+      }
+    }
+
+    // Display results
+    function displayResults(data) {
+      currentResults = data;
+
+      document.getElementById('rawOutput').textContent = data.raw;
+      document.getElementById('cleanedOutput').textContent = data.cleaned;
+
+      // Corrections table
+      const tbody = document.getElementById('correctionsBody');
+      tbody.innerHTML = '';
+      document.getElementById('correctionsCount').textContent = data.corrections.length;
+
+      data.corrections.forEach(correction => {
+        const row = tbody.insertRow();
+        row.insertCell(0).textContent = correction.before;
+        row.insertCell(1).textContent = correction.after;
+        row.insertCell(2).textContent = correction.reason;
+        row.insertCell(3).textContent = correction.timestamp || 'N/A';
+      });
+
+      // Show/hide SRT/VTT buttons
+      if (data.hasTimestamps && data.srt) {
+        document.getElementById('srtBtn').style.display = 'inline-block';
+        document.getElementById('vttBtn').style.display = 'inline-block';
+      } else {
+        document.getElementById('srtBtn').style.display = 'none';
+        document.getElementById('vttBtn').style.display = 'none';
+      }
+
+      document.getElementById('results').classList.add('active');
+      document.getElementById('results').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // Copy text
+    function copyText(type) {
+      const text = type === 'raw' ? currentResults.raw : currentResults.cleaned;
+      navigator.clipboard.writeText(text);
+      showSuccess('Copied to clipboard!');
+    }
+
+    // Download
+    function download(format) {
+      let content, filename, mimeType;
+
+      if (format === 'txt') {
+        content = currentResults.cleaned;
+        filename = 'transcript-cleaned.txt';
+        mimeType = 'text/plain';
+      } else if (format === 'srt') {
+        content = currentResults.srt;
+        filename = 'transcript.srt';
+        mimeType = 'text/srt';
+      } else if (format === 'vtt') {
+        content = currentResults.vtt;
+        filename = 'transcript.vtt';
+        mimeType = 'text/vtt';
+      }
+
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // Utility functions
+    function checkApiKeys() {
+      const assemblyaiKey = localStorage.getItem('assemblyaiKey');
+      const geminiKey = localStorage.getItem('geminiKey');
+
+      if (!assemblyaiKey || !geminiKey) {
+        showError('Please configure your API keys in Settings');
+        setTimeout(openSettings, 1000);
+        return false;
+      }
+      return true;
+    }
+
+    function showLoading(text) {
+      document.getElementById('loadingText').textContent = text;
+      document.getElementById('loading').classList.add('active');
+      document.getElementById('error').style.display = 'none';
+      document.getElementById('results').classList.remove('active');
+    }
+
+    function hideLoading() {
+      document.getElementById('loading').classList.remove('active');
+    }
+
+    function showError(message) {
+      const errorDiv = document.getElementById('error');
+      errorDiv.textContent = '❌ Error: ' + message;
+      errorDiv.style.display = 'block';
+      setTimeout(() => errorDiv.style.display = 'none', 5000);
+    }
+
+    function showSuccess(message) {
+      const errorDiv = document.getElementById('error');
+      errorDiv.style.background = '#d4edda';
+      errorDiv.style.color = '#155724';
+      errorDiv.style.borderColor = '#c3e6cb';
+      errorDiv.textContent = '✅ ' + message;
+      errorDiv.style.display = 'block';
+      setTimeout(() => errorDiv.style.display = 'none', 3000);
+    }
+  </script>
+</body>
+</html>
